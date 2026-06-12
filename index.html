@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Macro Rings Tracker</title>
+  <style>
+    :root {
+      --bg: #050814;
+      --card: #0f172a;
+      --accent-kcal: #f97316;
+      --accent-protein: #22c55e;
+      --accent-carbs: #38bdf8;
+      --accent-fat: #e11d48;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --ring-track: #111827;
+      --radius-xl: 18px;
+      --shadow-soft: 0 18px 45px rgba(15,23,42,0.75);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+      background: radial-gradient(circle at top, #1e293b 0, #020617 45%, #000 100%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 4px;
+    }
+
+    .title { display: flex; flex-direction: column; gap: 4px; }
+    .title h1 { font-size: 20px; margin: 0; letter-spacing: 0.03em; }
+    .title span { font-size: 13px; color: var(--muted); }
+
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,184,0.5);
+      font-size: 11px;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .badge-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: conic-gradient(from 220deg, var(--accent-kcal), var(--accent-protein), var(--accent-carbs), var(--accent-fat));
+    }
+
+    .card {
+      background: radial-gradient(circle at top left, #1f2937 0, #020617 55%);
+      border-radius: var(--radius-xl);
+      padding: 16px 16px 18px;
+      box-shadow: var(--shadow-soft);
+      border: 1px solid rgba(148,163,184,0.25);
+    }
+
+    .rings-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.9fr);
+      gap: 10px;
+      align-items: center;
+    }
+    .rings-wrapper { display: flex; align-items: center; justify-content: center; }
+    .rings-stack { position: relative; width: 220px; height: 220px; }
+
+    .ring-label-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .ring-label-center .kcal { font-size: 26px; font-weight: 600; }
+    .ring-label-center .kcal span { font-size: 14px; color: var(--muted); font-weight: 400; margin-left: 4px; }
+    .ring-label-center .subtitle { margin-top: 4px; font-size: 12px; color: var(--muted); }
+    .ring-label-center .subline { margin-top: 2px; font-size: 11px; color: #64748b; }
+
+    .ring-legend { display: flex; flex-direction: column; gap: 8px; padding-left: 4px; }
+    .legend-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .legend-left { display: flex; align-items: center; gap: 8px; }
+    .legend-dot { width: 12px; height: 12px; border-radius: 999px; }
+    .legend-label { font-size: 13px; }
+    .legend-values { text-align: right; font-size: 12px; color: var(--muted); }
+    .legend-values strong { color: var(--text); font-weight: 500; }
+    .legend-bar { margin-top: 3px; height: 3px; border-radius: 999px; background: linear-gradient(90deg, rgba(148,163,184,0.2), rgba(148,163,184,0.02)); overflow: hidden; }
+    .legend-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, currentColor, transparent); }
+
+    .card h2 { font-size: 15px; margin: 0 0 10px; letter-spacing: 0.03em; text-transform: uppercase; color: #e5e7eb; }
+
+    .targets-row { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 10px; font-size: 12px; color: var(--muted); }
+    .targets-row span strong { color: var(--text); font-weight: 500; }
+
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; margin-bottom: 10px; }
+    .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+    .field label { color: var(--muted); }
+    .field input[type="number"] {
+      width: 100%; padding: 7px 8px; border-radius: 999px; border: 1px solid rgba(148,163,184,0.45);
+      background: rgba(15,23,42,0.9); color: var(--text); font-size: 13px; outline: none;
+    }
+    .field input[type="number"]:focus {
+      border-color: #38bdf8; box-shadow: 0 0 0 1px rgba(56,189,248,0.35);
+    }
+
+    .actions-row { display: flex; gap: 8px; margin-top: 2px; align-items: center; }
+    button { border: none; border-radius: 999px; padding: 8px 12px; font-size: 13px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .btn-primary { flex: 1; background: linear-gradient(135deg, #22c55e, #16a34a); color: #0b1120; box-shadow: 0 10px 25px rgba(22,163,74,0.55); }
+    .btn-ghost { padding-inline: 10px; background: rgba(15,23,42,0.8); color: var(--muted); border: 1px solid rgba(148,163,184,0.4); }
+
+    .entry-note { margin-top: 6px; font-size: 11px; color: var(--muted); }
+    .entry-note strong { color: var(--text); }
+    .footer-hint { font-size: 11px; color: #6b7280; text-align: center; margin-top: 2px; }
+
+    .status-label { font-size: 11px; color: #9ca3af; margin-top: 6px; }
+    .status-label.ok { color: #22c55e; }
+    .status-label.error { color: #f97316; }
+
+    svg.progress-ring { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+    .ring-track { fill: none; stroke: var(--ring-track); stroke-width: 12; }
+    .ring-progress { fill: none; stroke-width: 12; stroke-linecap: round; transition: stroke-dashoffset 0.45s ease-out, stroke 0.25s ease-out; }
+
+    @media (max-width: 400px) {
+      .rings-stack { width: 190px; height: 190px; }
+      .ring-label-center .kcal { font-size: 22px; }
+      .rings-layout { grid-template-columns: 1fr; }
+      .ring-legend { margin-top: 10px; padding-left: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header>
+      <div class="title">
+        <h1>Macro Rings</h1>
+        <span id="todayLabel">Dein Tag</span>
+      </div>
+      <div class="badge">
+        <span class="badge-dot"></span>
+        <span>Online Backend</span>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="rings-layout">
+        <div class="rings-wrapper">
+          <div class="rings-stack">
+            <svg class="progress-ring" viewBox="0 0 220 220">
+              <circle class="ring-track" cx="110" cy="110" r="85" />
+              <circle class="ring-track" cx="110" cy="110" r="70" />
+              <circle class="ring-track" cx="110" cy="110" r="55" />
+
+              <circle id="ring-kcal" class="ring-progress" cx="110" cy="110" r="85" />
+              <circle id="ring-protein" class="ring-progress" cx="110" cy="110" r="70" />
+              <circle id="ring-carbs" class="ring-progress" cx="110" cy="110" r="55" />
+            </svg>
+            <div class="ring-label-center">
+              <div class="kcal"><span id="kcalTotal">0</span><span>&nbsp;/ 2400 kcal</span></div>
+              <div class="subtitle">Kalorien heute</div>
+              <div class="subline" id="viewDateLabel">Heute</div>
+            </div>
+          </div>
+        </div>
+        <div class="ring-legend">
+          <div class="legend-item">
+            <div class="legend-left">
+              <span class="legend-dot" style="background: var(--accent-kcal);"></span>
+              <span class="legend-label">Kalorien</span>
+            </div>
+            <div class="legend-values">
+              <div><strong><span id="kcalCurrent">0</span></strong> / 2400</div>
+              <div class="legend-bar"><div id="bar-kcal" class="legend-bar-fill" style="color: var(--accent-kcal); width: 0%;"></div></div>
+            </div>
+          </div>
+          <div class="legend-item">
+            <div class="legend-left">
+              <span class="legend-dot" style="background: var(--accent-protein);"></span>
+              <span class="legend-label">Protein</span>
+            </div>
+            <div class="legend-values">
+              <div><strong><span id="proteinCurrent">0</span> g</strong> / 130 g</div>
+              <div class="legend-bar"><div id="bar-protein" class="legend-bar-fill" style="color: var(--accent-protein); width: 0%;"></div></div>
+            </div>
+          </div>
+          <div class="legend-item">
+            <div class="legend-left">
+              <span class="legend-dot" style="background: var(--accent-carbs);"></span>
+              <span class="legend-label">Kohlenhydrate</span>
+            </div>
+            <div class="legend-values">
+              <div><strong><span id="carbsCurrent">0</span> g</strong> / 313 g</div>
+              <div class="legend-bar"><div id="bar-carbs" class="legend-bar-fill" style="color: var(--accent-carbs); width: 0%;"></div></div>
+            </div>
+          </div>
+          <div class="legend-item">
+            <div class="legend-left">
+              <span class="legend-dot" style="background: var(--accent-fat);"></span>
+              <span class="legend-label">Fett</span>
+            </div>
+            <div class="legend-values">
+              <div><strong><span id="fatCurrent">0</span> g</strong> / 70 g</div>
+              <div class="legend-bar"><div id="bar-fat" class="legend-bar-fill" style="color: var(--accent-fat); width: 0%;"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Eintrag hinzufügen (heute)</h2>
+      <div class="targets-row">
+        <span><strong>Ziel:</strong> 2400 kcal · 130 g Protein</span>
+        <span>313 g KH · 70 g Fett</span>
+      </div>
+      <form id="entryForm">
+        <div class="form-grid">
+          <div class="field">
+            <label for="kcalInput">Kalorien</label>
+            <input id="kcalInput" type="number" inputmode="decimal" min="0" step="1" placeholder="z.B. 450" />
+          </div>
+          <div class="field">
+            <label for="proteinInput">Protein (g)</label>
+            <input id="proteinInput" type="number" inputmode="decimal" min="0" step="1" placeholder="z.B. 35" />
+          </div>
+          <div class="field">
+            <label for="carbsInput">Kohlenhydrate (g)</label>
+            <input id="carbsInput" type="number" inputmode="decimal" min="0" step="1" placeholder="optional" />
+          </div>
+          <div class="field">
+            <label for="fatInput">Fett (g)</label>
+            <input id="fatInput" type="number" inputmode="decimal" min="0" step="1" placeholder="optional" />
+          </div>
+        </div>
+        <div class="actions-row">
+          <button type="submit" class="btn-primary">Zu heutigem Tag hinzufügen</button>
+          <button type="button" id="resetBtn" class="btn-ghost">Heutige Werte löschen</button>
+        </div>
+        <div class="entry-note">Backend: <strong>https://macro-rings-backend.onrender.com</strong>. Neue Einträge werden dort gespeichert.</div>
+        <div id="status" class="status-label"></div>
+      </form>
+    </section>
+
+    <div class="footer-hint">Tipp: In Safari → Teilen → „Zum Home-Bildschirm“ für App-Feeling.</div>
+  </div>
+
+  <script>
+    const TARGETS = { kcal: 2400, protein: 130, carbs: 313, fat: 70 };
+    const API_BASE = 'https://macro-rings-backend.onrender.com';
+
+    const state = { date: null, kcal: 0, protein: 0, carbs: 0, fat: 0 };
+    const dom = {};
+
+    function selectDom() {
+      dom.todayLabel = document.getElementById('todayLabel');
+      dom.viewDateLabel = document.getElementById('viewDateLabel');
+      dom.kcalTotal = document.getElementById('kcalTotal');
+      dom.kcalCurrent = document.getElementById('kcalCurrent');
+      dom.proteinCurrent = document.getElementById('proteinCurrent');
+      dom.carbsCurrent = document.getElementById('carbsCurrent');
+      dom.fatCurrent = document.getElementById('fatCurrent');
+      dom.ringKcal = document.getElementById('ring-kcal');
+      dom.ringProtein = document.getElementById('ring-protein');
+      dom.ringCarbs = document.getElementById('ring-carbs');
+      dom.barKcal = document.getElementById('bar-kcal');
+      dom.barProtein = document.getElementById('bar-protein');
+      dom.barCarbs = document.getElementById('bar-carbs');
+      dom.barFat = document.getElementById('bar-fat');
+      dom.entryForm = document.getElementById('entryForm');
+      dom.kcalInput = document.getElementById('kcalInput');
+      dom.proteinInput = document.getElementById('proteinInput');
+      dom.carbsInput = document.getElementById('carbsInput');
+      dom.fatInput = document.getElementById('fatInput');
+      dom.resetBtn = document.getElementById('resetBtn');
+      dom.status = document.getElementById('status');
+    }
+
+    function formatTodayLabel(dateStr) {
+      const date = dateStr ? new Date(dateStr + 'T00:00:00') : new Date();
+      const formatter = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
+      return formatter.format(date).replace(/\.$/, '');
+    }
+
+    function clampPercent(v) { if (!isFinite(v)) return 0; if (v < 0) return 0; if (v > 140) return 140; return v; }
+
+    function setRingProgress(circle, percent, color) {
+      if (!circle) return;
+      const r = circle.r.baseVal.value;
+      const circumference = 2 * Math.PI * r;
+      circle.style.strokeDasharray = `${circumference} ${circumference}`;
+      const capped = clampPercent(percent);
+      const offset = circumference - (capped / 100) * circumference;
+      circle.style.strokeDashoffset = offset;
+      circle.style.stroke = color;
+    }
+
+    function getRingColor(percent, type) {
+      const base = { kcal: '#f97316', protein: '#22c55e', carbs: '#38bdf8' }[type] || '#38bdf8';
+      if (percent < 90) return base;
+      if (percent <= 110) return '#22c55e';
+      return '#f97316';
+    }
+
+    function updateUI() {
+      if (state.date) {
+        dom.todayLabel.textContent = `Heute · ${formatTodayLabel(state.date)}`;
+        dom.viewDateLabel.textContent = `Heute (${state.date})`;
+      }
+      const kcal = state.kcal || 0;
+      const protein = state.protein || 0;
+      const carbs = state.carbs || 0;
+      const fat = state.fat || 0;
+      dom.kcalTotal.textContent = Math.round(kcal);
+      dom.kcalCurrent.textContent = Math.round(kcal);
+      dom.proteinCurrent.textContent = Math.round(protein);
+      dom.carbsCurrent.textContent = Math.round(carbs);
+      dom.fatCurrent.textContent = Math.round(fat);
+      const pctKcal = (kcal / TARGETS.kcal) * 100;
+      const pctProtein = (protein / TARGETS.protein) * 100;
+      const pctCarbs = (carbs / TARGETS.carbs) * 100;
+      const pctFat = (fat / TARGETS.fat) * 100;
+      dom.barKcal.style.width = `${clampPercent(pctKcal)}%`;
+      dom.barProtein.style.width = `${clampPercent(pctProtein)}%`;
+      dom.barCarbs.style.width = `${clampPercent(pctCarbs)}%`;
+      dom.barFat.style.width = `${clampPercent(pctFat)}%`;
+      setRingProgress(dom.ringKcal, pctKcal, getRingColor(pctKcal, 'kcal'));
+      setRingProgress(dom.ringProtein, pctProtein, getRingColor(pctProtein, 'protein'));
+      setRingProgress(dom.ringCarbs, pctCarbs, getRingColor(pctCarbs, 'carbs'));
+    }
+
+    async function fetchToday() {
+      try {
+        dom.status.textContent = 'Lade heutige Werte …';
+        dom.status.className = 'status-label';
+        const res = await fetch(`${API_BASE}/api/today`);
+        if (!res.ok) throw new Error('Fehler beim Laden');
+        const data = await res.json();
+        state.date = data.date;
+        state.kcal = data.kcal || 0;
+        state.protein = data.protein || 0;
+        state.carbs = data.carbs || 0;
+        state.fat = data.fat || 0;
+        updateUI();
+        dom.status.textContent = 'Verbunden mit Backend.';
+        dom.status.className = 'status-label ok';
+      } catch (e) {
+        console.error(e);
+        dom.status.textContent = 'Backend nicht erreichbar.';
+        dom.status.className = 'status-label error';
+      }
+    }
+
+    async function submitEntry(event) {
+      event.preventDefault();
+      const kcal = parseFloat(dom.kcalInput.value.replace(',', '.')) || 0;
+      const protein = parseFloat(dom.proteinInput.value.replace(',', '.')) || 0;
+      const carbs = parseFloat(dom.carbsInput.value.replace(',', '.')) || 0;
+      const fat = parseFloat(dom.fatInput.value.replace(',', '.')) || 0;
+      if (!kcal && !protein && !carbs && !fat) return;
+      try {
+        dom.status.textContent = 'Sende Eintrag …';
+        dom.status.className = 'status-label';
+        const res = await fetch(`${API_BASE}/api/add-entry`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kcal, protein, carbs, fat })
+        });
+        if (!res.ok) throw new Error('Fehler beim Speichern');
+        const data = await res.json();
+        state.date = data.date;
+        state.kcal = data.kcal || 0;
+        state.protein = data.protein || 0;
+        state.carbs = data.carbs || 0;
+        state.fat = data.fat || 0;
+        updateUI();
+        dom.kcalInput.value = '';
+        dom.proteinInput.value = '';
+        dom.carbsInput.value = '';
+        dom.fatInput.value = '';
+        dom.status.textContent = 'Eintrag gespeichert.';
+        dom.status.className = 'status-label ok';
+      } catch (e) {
+        console.error(e);
+        dom.status.textContent = 'Fehler beim Speichern.';
+        dom.status.className = 'status-label error';
+      }
+    }
+
+    async function resetToday() {
+      if (!confirm('Heutige Werte wirklich löschen?')) return;
+      try {
+        dom.status.textContent = 'Setze heutige Werte zurück …';
+        dom.status.className = 'status-label';
+        const res = await fetch(`${API_BASE}/api/reset-today`, { method: 'POST' });
+        if (!res.ok) throw new Error('Fehler beim Zurücksetzen');
+        const data = await res.json();
+        state.date = data.date;
+        state.kcal = data.kcal || 0;
+        state.protein = data.protein || 0;
+        state.carbs = data.carbs || 0;
+        state.fat = data.fat || 0;
+        updateUI();
+        dom.status.textContent = 'Heutige Werte gelöscht.';
+        dom.status.className = 'status-label ok';
+      } catch (e) {
+        console.error(e);
+        dom.status.textContent = 'Fehler beim Zurücksetzen.';
+        dom.status.className = 'status-label error';
+      }
+    }
+
+    function init() {
+      selectDom();
+      updateUI();
+      fetchToday();
+      dom.entryForm.addEventListener('submit', submitEntry);
+      dom.resetBtn.addEventListener('click', resetToday);
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
